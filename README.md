@@ -25,3 +25,7 @@ The [Noita developer log](https://devlog.noitagame.com/page/2) describes acid pr
 To refresh on macOS: commit gameplay changes first, run `npm ci`, `npx playwright install chromium`, and `npm run capture:arcade`. Playwright is pinned to 1.61.0. The script serves only the static deployment inputs on localhost, starts a clean browser, fixes Date for the seeded cave and uses ordinary clicks, keys and mouse casts. Real-time animation means pixel-identical reruns are not promised. It preserves PNG pixels and uses macOS `sips` for JPEG encoding. Visually inspect both images before committing the generated manifest, records and assets. Update the capture filename date for a new review series.
 
 `npm test` fails for missing images, broken evidence or hashes, and changed gameplay inputs, so later game changes require fresh reviewed captures. The existing deployment workflow runs these tests, stages only game inputs and `arcade/`, and publishes them together. After deployment, compare live manifest and asset hashes before refreshing the Arcade snapshot. A successful upload alone does not verify the live site.
+
+## TypeScript source
+
+Run `npm ci`, `npm run typecheck`, `npm run build`, and `npm test` when changing the puzzle. Commit emitted `game.js` with their TypeScript sources; Pages uses those JavaScript files directly.
