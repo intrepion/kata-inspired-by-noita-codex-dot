@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,World,W,H,AIR,WOOD,WATER,ROCK,SAND,OIL,LAVA,FIRE,GAS,STEAM} from '../game.js';
+import {Game,World,W,H,AIR,WOOD,WATER,ROCK,SAND,OIL,LAVA,FIRE,GAS,STEAM,ACID} from '../game.js';
 
 test('cave boundary, explosion water protection, and reacted materials obey the physical rules',()=>{
  const w=new World(27);
@@ -38,4 +38,59 @@ test('sanctuary defines a one-time perk, finite spend, and blocks actions until 
  assert.equal(g.setSpell(9,0,'frost'),false);assert.equal(g.setSpell(0,-1,'frost'),false);assert.equal(g.setSpell(0,4,'frost'),false);
  assert.equal(g.choosePerk('flight'),true);assert.equal(g.choosePerk('fireproof'),false);
  assert.equal(g.leaveSanctuary(),true);g.update({up:true});assert.ok(Math.abs(g.player.lev-99.7)<1e-9);
+});
+
+test('a potion pickup refills the spray, whose last charge leaves solid terrain intact',()=>{
+ const g=new Game(17);
+ const potion={type:'potion',x:30,y:25};
+ g.world.cells.fill(AIR);g.player.x=30;g.player.y=25;g.potion=4;g.pickups=[potion];
+ assert.equal(g.collect(),true);
+ assert.equal(g.potion,100);
+ assert.deepEqual(g.pickups,[]);
+ g.potion=4;
+ g.world.set(32,25,ROCK);g.world.set(33,25,FIRE);
+ assert.equal(g.spray(60,25),true);
+ assert.equal(g.potion,0);
+ assert.equal(g.world.get(32,25),ROCK);
+ assert.equal(g.world.get(33,25),AIR);
+ assert.equal(g.world.get(34,25),WATER);
+ assert.equal(g.spray(60,25),false);
+});
+
+test('ending a run blocks collecting supplies and spraying even at a reachable pickup',()=>{
+ for(const end of ['dead','won']){
+   const g=new Game(17);
+   g.potion=50;
+   g.pickups=[{type:'potion',x:g.player.x,y:g.player.y}];
+   g[end]=true;
+   const terrain=g.world.cells.slice();
+   assert.equal(g.collect(),false,end);
+   assert.equal(g.spray(g.player.x+10,g.player.y),false,end);
+   assert.equal(g.pickups.length,1,end);
+   assert.equal(g.potion,50,end);
+   assert.deepEqual(g.world.cells,terrain,end);
+ }
+});
+
+test('lava hurts more than fire, acid still hurts through fireproof, and moving left leaves the hazard',()=>{
+ const fixture=(material,fireproof=false)=>{
+   const g=new Game(17);
+   g.world.cells.fill(AIR);g.world.step=()=>{};g.enemies=[];
+   g.player.x=30;g.player.y=25;
+   if(fireproof)g.perks.push('fireproof');
+   g.world.set(30,25,material);
+   return g;
+ };
+ const fire=fixture(FIRE),lava=fixture(LAVA),acid=fixture(ACID,true),protectedLava=fixture(LAVA,true);
+ for(const g of [fire,lava,acid,protectedLava])g.update();
+ assert.ok(fire.player.hp<100);
+ assert.ok(lava.player.hp<fire.player.hp);
+ assert.ok(acid.player.hp<100);
+ assert.equal(protectedLava.player.hp,100);
+ const x=fire.player.x;
+ for(let i=0;i<6;i++)fire.update({left:true});
+ assert.ok(fire.player.x<x-1);
+ const hp=fire.player.hp;
+ fire.update({left:true});
+ assert.equal(fire.player.hp,hp);
 });
