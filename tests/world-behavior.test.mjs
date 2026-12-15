@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,World,W,H,AIR,WOOD,WATER,ROCK,SAND,OIL,LAVA,FIRE,GAS,STEAM,ACID} from '../game.js';
+import {Game,World,W,H,AIR,WOOD,WATER,ROCK,SAND,OIL,LAVA,ICE,FIRE,GAS,STEAM,ACID} from '../game.js';
 
 test('cave boundary, explosion water protection, and reacted materials obey the physical rules',()=>{
  const w=new World(27);
@@ -93,4 +93,44 @@ test('lava hurts more than fire, acid still hurts through fireproof, and moving 
  const hp=fire.player.hp;
  fire.update({left:true});
  assert.equal(fire.player.hp,hp);
+});
+
+
+test('lava adjacent to ice melts the ice without destroying the stone border',()=>{
+ const w=new World();
+ w.cells.fill(ROCK);w.set(80,30,LAVA);w.set(81,30,ICE);
+ w.rand=()=>.9;w.step();
+ assert.equal(w.get(81,30),WATER);
+ assert.equal(w.get(82,30),ROCK);
+});
+
+test('crawlers approach in open caves but stay put at a blocked edge',()=>{
+ const g=new Game(31);g.world.cells.fill(AIR);g.world.step=()=>{};
+ Object.assign(g.player,{x:40,y:25,vx:0,vy:0});
+ const open={x:25,y:25,hp:18,maxHp:18,kind:'crawler'};
+ const blocked={x:25.95,y:28,hp:18,maxHp:18,kind:'crawler'};
+ g.enemies=[open,blocked];g.world.set(26,28,ROCK);
+ g.update();
+ assert.ok(open.x>25);assert.equal(blocked.x,25.95);
+ const hp=g.player.hp;
+ Object.assign(open,{x:g.player.x-2,y:g.player.y});
+ g.time=38;g.update();assert.equal(g.player.hp,hp);
+ g.update();assert.equal(g.player.hp,hp-9);
+ g.enemies=[{x:g.player.x-6,y:g.player.y,hp:50,maxHp:50,boss:true}];
+ g.time=39;g.update();assert.equal(g.player.hp,hp-24);
+});
+
+test('a fictional frost spell rebounds once and then dissipates against stone',()=>{
+ const g=new Game(31);g.world.cells.fill(AIR);g.world.step=()=>{};g.enemies=[];
+ Object.assign(g.player,{x:30,y:25,vx:0,vy:0});
+ g.world.set(31,25,ROCK);g.world.set(29,25,ROCK);
+ g.wands[0]=['bounce','frost','spark','spark'];
+ assert.equal(g.fire(42,25),true);
+ for(let i=0;i<15&&g.shots[0]?.vx>0;i++)g.update();
+ assert.ok(g.shots[0]?.vx<0);
+ assert.equal(g.shots[0]?.bounces,1);
+ for(let i=0;i<30&&g.shots.length;i++)g.update();
+ assert.equal(g.shots.length,0);
+ assert.equal(g.world.get(31,25),ROCK);
+ assert.equal(g.world.get(29,25),ROCK);
 });
